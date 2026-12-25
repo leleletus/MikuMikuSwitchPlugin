@@ -28,6 +28,7 @@
 #include "SprBackFix.hpp"
 #include "Dimming.hpp"
 #include "UsmSupport.hpp"
+#include "PvLyric.hpp"
 #include "TheaterRestoration.hpp"
 #include "OpdMakerFix.hpp"
 #include "overlays/SongQuickJump.hpp"
@@ -132,6 +133,7 @@ HOOK_DEFINE_TRAMPOLINE(MainHook) {
 
         MMSP_STEP("UsmSupport::init();");
         UsmSupport::init();
+        PvLyric::init();
 
 #ifdef EXL_STATIC_HOOKS
         svcOutputDebugString("[mmsp_rec] MainHook done", sizeof("[mmsp_rec] MainHook done") - 1);
