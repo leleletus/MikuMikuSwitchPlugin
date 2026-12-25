@@ -1,4 +1,5 @@
 #pragma once
+#include "MikuMod.hpp"
 #include "lib.hpp"
 #include "Config.hpp"
 #include "logger.hpp"
@@ -52,6 +53,7 @@ HOOK_DEFINE_TRAMPOLINE(TaskAdvLogo) {
         if (Config::skipAdv) {
             return 1;
         }
+        if (MikuMod::LogoWaits(this_ptr)) return 0;
         return Orig(this_ptr);
     }
 };

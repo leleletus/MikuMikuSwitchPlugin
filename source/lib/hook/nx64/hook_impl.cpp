@@ -48,6 +48,8 @@
 #define __atomic_increase(p) __sync_add_and_fetch(p, 1)
 #define __sync_cmpswap(p, v, n) __sync_bool_compare_and_swap(p, v, n)
 
+extern "C" uintptr_t exl_static_install(uintptr_t target, uintptr_t callback, int kind);
+
 namespace exl::hook::nx64 {
 
     namespace {
@@ -516,8 +518,10 @@ namespace exl::hook::nx64 {
     JIT_CREATE(s_HookJit, setting::JitSize);
 
     void Initialize() {
+#ifndef EXL_STATIC_HOOKS
        s_HookJit.Initialize();
        InitializeInline();
+#endif
     }
 
     //-------------------------------------------------------------------------
@@ -593,6 +597,10 @@ namespace exl::hook::nx64 {
     uintptr_t Hook(uintptr_t hook, uintptr_t callback, bool do_trampoline) {
         EXL_ABORT_UNLESS(hook != 0);
         EXL_ABORT_UNLESS(callback != 0);
+#ifdef EXL_STATIC_HOOKS
+        /* main's code can't be written: static_hooks.cpp (the record, or the stubs made from it) */
+        return exl_static_install(hook, callback, do_trampoline ? 0 : 1);
+#endif
 
         /* TODO: thread safety */
 

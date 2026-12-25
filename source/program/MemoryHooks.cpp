@@ -34,6 +34,9 @@ namespace MemoryHooks {
                 }
             }
         }
+        #ifdef EXL_STATIC_HOOKS
+        { char l[200]; int k = snprintf(l, sizeof l, "[mmsp_rec] symbol not found: %s", sym); if (k > 0) svcOutputDebugString(l, k < (int)sizeof l ? k : (int)sizeof l - 1); }
+        #endif
         return 0;
     }
 
@@ -72,6 +75,11 @@ namespace MemoryHooks {
         caller = 0;
         parentCaller = 0;
 
+#ifdef EXL_STATIC_HOOKS
+        /* Only for TraceMemoryOperation, which says nothing. The walk reads what the caller left in x29: code built without frame
+           pointers (a Switch 2's own, which allocates through these hooks) keeps anything there, and reading it ends the game. */
+        return;
+#endif
         auto* fp = reinterpret_cast<FrameRecord*>(__builtin_frame_address(0));
         if (fp && ((reinterpret_cast<uintptr_t>(fp) & 7) == 0)) {
             if (fp->lr >= base) caller = fp->lr - base;

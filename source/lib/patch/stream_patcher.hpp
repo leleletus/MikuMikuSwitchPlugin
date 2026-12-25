@@ -12,6 +12,9 @@ namespace exl::patch {
         }
 
         inline void Flush() {
+#ifdef EXL_STATIC_HOOKS
+            m_Start = m_Current;
+#else
             /* Nothing to flush if there was nothing done. */
             if(DoneNothing())
                 return;
@@ -27,6 +30,7 @@ namespace exl::patch {
 
             /* Reset start position. */
             m_Start += size;
+#endif
         }
 
         protected:
@@ -45,7 +49,14 @@ namespace exl::patch {
 
         template<typename T>
         inline void Write(T v) {
+#ifdef EXL_STATIC_HOOKS
+            static_assert(sizeof(T) <= sizeof(u64), "a write of more than 8 bytes");
+            u64 value = 0;
+            __builtin_memcpy(&value, &v, sizeof(T));
+            exl_record_write(m_Current, sizeof(T), value);
+#else
             At<T>(m_Current) = v;
+#endif
 
             m_Current += sizeof(T);
         }

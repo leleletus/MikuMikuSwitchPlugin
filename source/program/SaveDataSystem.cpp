@@ -12,6 +12,7 @@
 #include "macros.hpp"
 #include "ScoreData.hpp"
 #include "SaveDataSystem.hpp"
+#include "MikuMod.hpp"
 #include "nc/save_data.hpp"
 #include "SaveStream.hpp"
 #include "logger.hpp"
@@ -271,7 +272,7 @@ HOOK_DEFINE_TRAMPOLINE(FindOrCreateScoreHook) {
         // otherwise the engine's own score. Deciding here (rather than on "the
         // style is not Arcade") is what stops a record being created for every PV
         // on the game's enumerate-all passes.
-        return nc::GetScoreForCurrentStyle(id, baseScore);
+        return MikuMod::ScoreFor(id, nc::GetScoreForCurrentStyle(id, baseScore));
     }
 };
 
@@ -396,14 +397,26 @@ HOOK_DEFINE_TRAMPOLINE(SyncManagerHook) {
     }
 };
 
+#ifdef MMSP_TEST_SONGS
+static void SAVE_STEP(const char *what, int mode) {
+    char line[100]; const int n = std::snprintf(line, sizeof line, "[test] save: %s (%d), thread %p", what, mode, (void *)nn::os::GetCurrentThread());
+    svcOutputDebugString(line, n);
+}
+#else
+#define SAVE_STEP(what, mode)
+#endif
 HOOK_DEFINE_TRAMPOLINE(SaveManagerHook) {
     static uint64_t Callback(int mode) {
+        SAVE_STEP("begins", mode);
 
         if (mode == 1 || mode == 2) {
+            MikuMod::KeepPoints();
             nc::SyncNCShadowScores();
         }
 
+        SAVE_STEP("the game's", mode);
         uint64_t res = Orig(mode);
+        SAVE_STEP("ours", mode);
 
         if (mode == 0) {
             LoadSD();
@@ -411,8 +424,10 @@ HOOK_DEFINE_TRAMPOLINE(SaveManagerHook) {
         }
         else if (mode == 1 || mode == 2) {
             SaveSD();
+            SAVE_STEP("ours, NC", mode);
             nc::SaveSaveDataNC();
         }
+        SAVE_STEP("done", mode);
         return res;
     }
 };

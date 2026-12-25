@@ -86,9 +86,16 @@ extern "C" void exl_init() {
 
     Logging.Log(EXL_LOG_PREFIX "Inspecting memory layout...");
     exl::util::impl::InitMemLayout();
+    #ifdef EXL_STATIC_HOOKS
+    /* Static hooks / record (lib/hook/static_hooks.cpp): nothing maps memory or writes code (no virtmem, no rw pages of
+       main). The layout stays: MMSP looks symbols up in the modules (ResolveSymbol, exl::reloc). */
+    exl::util::impl::InitVersion();
+    exl::reloc::impl::Initialize();
+    #else
     virtmemSetup();
     Logging.Log(EXL_LOG_PREFIX "Initializing patcher...");
     exl::patch::impl::InitPatcherImpl();
     exl::util::impl::InitVersion();
     exl::reloc::impl::Initialize();
-}
+    #endif
+}

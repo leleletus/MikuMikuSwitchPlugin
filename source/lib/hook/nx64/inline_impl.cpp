@@ -7,6 +7,8 @@
 #include "../../armv8.hpp"
 #include "impl.hpp"
 
+extern "C" uintptr_t exl_static_install(uintptr_t target, uintptr_t callback, int kind);
+
 namespace exl::hook::nx64 {
 
     /* Size of stack to reserve for the contexts. Adjust this along with variables in inline_asm.s */
@@ -48,10 +50,17 @@ namespace exl::hook::nx64 {
     }
 
     void InitializeInline() {
+#ifndef EXL_STATIC_HOOKS
         s_InlineHookJit.Initialize();
+#endif
     }
 
     void HookInline(uintptr_t hook, uintptr_t callback, bool capture_floats) {
+#ifdef EXL_STATIC_HOOKS
+        /* main's code can't be written: static_hooks.cpp (the record, or the inline stubs made from it) */
+        exl_static_install(hook, callback, capture_floats ? 3 : 2);
+        return;
+#endif
         /* Ensure enough space in the pool. */
         if(s_EntryIndex >= InlinePoolCount)
             R_ABORT_UNLESS(result::HookTrampolineAllocFail);

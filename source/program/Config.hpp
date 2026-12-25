@@ -23,6 +23,8 @@ struct Config {
     static bool forceFtUI;
     static bool ExPatch;
     static bool skipAdv;
+    static bool skipNotices;
+    static bool botPlay;
     static bool enableTouch;
     static bool enableKeyboard;
     static int bgmBoost;
@@ -72,6 +74,7 @@ struct Config {
     // Optimisations
     static bool force30fps;
     static float resScaler;
+    static bool fullResolution;
     static float shadowIntensity;
     static float reflectionQuality;
 

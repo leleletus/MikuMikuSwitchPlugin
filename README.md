@@ -1,3 +1,139 @@
+# MikuMikuSwitchPlugin, also for Switch 2 (nx2-flow)
+
+This is a fork of [lsmsmx/MikuMikuSwitchPlugin](https://github.com/lsmsmx/MikuMikuSwitchPlugin), the plugin that lets *Hatsune Miku: Project DIVA Mega Mix* load PC mods. The plugin is their work: their own page is [below](#mikumikuswitchplugin). This branch makes it run on a **Switch 2 with [nx2-flow](https://github.com/Olmectron/nx2-flow)** too, and adds what [eden-to-switch](https://github.com/leleletus/eden-to-switch) needs for Eden Project.
+
+**Only want to play?** Use [eden-to-switch](https://github.com/leleletus/eden-to-switch): it prepares the whole SD card, with this plugin inside. For questions about this fork, open an issue here, not with the original author.
+
+[Español](#español)
+
+## What this fork changes
+
+| | |
+|---|---|
+| Switch 2 | nx2-flow does not let a mod write the game's code while it runs. `build.sh switch2` makes every hook and patch beforehand: half in `subsdk9`, half in an `.ips` for the game's code |
+| `full_resolution` | No song lowers its 3D size (28 of the game's own do in handheld). For a Switch 2 |
+| `res_scaler` | Below 1, the 3D size of a song with the Future Tone look. Mega Mix's look and the menus stay as the game does them |
+| `skip_notices` | Skips the two notices before SEGA's logo |
+| A pack's start page | A mod with a `start_page.txt` shows its own page before SEGA's logo, with its voice. Each press of a button ends one part: the page, the logo, the opening movie |
+| `bot_play` | The bot (ZR in the song list) is off, and not mentioned in the game, unless this is on. Its scores, points and Player Rank are not saved |
+| Mix Mode | Only lists songs that have notes for it, so songs of PC packs no longer close the game there |
+
+The settings are in `MikuMikuSwitchPlugin/config.toml`, which the plugin writes the first time.
+
+Based on the original's commit `83e344a`. What was added there later is not here yet.
+
+## Requirements
+
+- Your own *Project DIVA Mega Mix*, `01001CC00FA1A000`, **version 1.0.6**. The Japanese and Korean versions have not been tried with this fork.
+- **Switch 1**: Atmosphère.
+- **Switch 2**: kaiHEN `20261201` or later, and an **nx2-flow later than 0.9.2** with [#184](https://github.com/Olmectron/nx2-flow/pull/184) and [#185](https://github.com/Olmectron/nx2-flow/pull/185) ([#186](https://github.com/Olmectron/nx2-flow/pull/186) and [#187](https://github.com/Olmectron/nx2-flow/pull/187) are recommended). Until it comes out, there is [a build with all of them](https://github.com/leleletus/nx2-flow/releases).
+
+## Installing it
+
+Download the `.zip` of your console from the [releases](../../releases) and copy what is inside to the root of the SD card.
+
+**Switch 1**
+```
+atmosphere/contents/01001CC00FA1A000/exefs/subsdk9
+atmosphere/contents/01001CC00FA1A000/exefs/main.npdm
+atmosphere/contents/01001CC00FA1A000/romfs/mods/      <- your PC mods
+```
+
+**Switch 2**
+```
+nx2-flow/01001cc00fa1a000/modsets/miku_plugin/exefs/subsdk9
+nx2-flow/01001cc00fa1a000/exefs_patches/miku_plugin/179265BD41F7781DAC979E77702011241B442BA1.ips
+nx2-flow/01001cc00fa1a000/modsets/<a name>/romfs/mods/      <- your PC mods
+```
+In `nx2-flow/01001cc00fa1a000/game.cfg` leave one line of each: `sdcard=on` and `modson=<a name>|miku_plugin`. Start the game with nx2-flow's **game loader**.
+
+The two files of the Switch 2 must be **of the same build**, and be on or off together: one alone closes the game. nx2-flow with #187 sees to that by itself, as long as both folders have the same name.
+
+## Building it
+
+You need [devkitPro](https://devkitpro.org/wiki/Getting_Started) with devkitA64, and Python 3.
+
+```
+./build.sh switch1                      # -> out/switch1/subsdk9, main.npdm
+GAME_EXEFS=DIR ./build.sh switch2       # -> out/switch2/subsdk9, <build id>.ips
+```
+
+For the Switch 2, `DIR` is the unpacked `exefs` of your own game with its 1.0.6 update (`main`, `sdk`, `subsdk0`…), and Python needs `lz4` (`pip install lz4`). No file of the game is in this repository.
+
+If you add, move or remove a hook or a patch, the list `tools/hooks_main.json` has to be made again: `build.sh record` makes a plugin that changes nothing and writes in the log all it would do.
+
+## What has been tested
+
+| | |
+|---|---|
+| Switch 2, system 23.0.1, nx2-flow's game loader started over a Switch 1 game | **On the console**: Eden Project 5.6, 1080p at 60 fps docked and handheld, Future Tone look, bot, the start and its three presses, Mix Mode, about a dozen songs |
+| Every song of Eden Project 5.6 | In an emulator, with the bot: the 238 play to the end |
+| Switch 1 | In an emulator only. **Not on a real console yet**: reports are welcome |
+| Not tested | On a Switch 2: the debug mode, freecam, the ImGui windows, New Classics' own charts, recording motions. They are built in, but nobody has tried them there |
+
+## Licence
+
+GPL-2.0, as the original. All the credits of the original are [below](#credit).
+
+---
+
+# Español
+
+Este es un fork de [lsmsmx/MikuMikuSwitchPlugin](https://github.com/lsmsmx/MikuMikuSwitchPlugin), el plugin con el que *Hatsune Miku: Project DIVA Mega Mix* carga mods de PC. El plugin es trabajo suyo: su página está [más abajo](#mikumikuswitchplugin). Esta rama hace que funcione también en una **Switch 2 con [nx2-flow](https://github.com/Olmectron/nx2-flow)**, y añade lo que [eden-to-switch](https://github.com/leleletus/eden-to-switch) necesita para Eden Project.
+
+**¿Solo quieres jugar?** Usa [eden-to-switch](https://github.com/leleletus/eden-to-switch): prepara toda la SD, con este plugin dentro. Si tienes dudas de este fork, abre un issue aquí; no molestes al autor original.
+
+## Qué cambia este fork
+
+| | |
+|---|---|
+| Switch 2 | nx2-flow no deja que un mod escriba en el código del juego mientras corre. `build.sh switch2` prepara antes todos los hooks y parches: la mitad en `subsdk9` y la otra mitad en un `.ips` para el código del juego |
+| `full_resolution` | Ninguna canción baja el tamaño de su 3D (28 de las del juego lo hacen en portátil). Para Switch 2 |
+| `res_scaler` | Por debajo de 1, el tamaño del 3D de una canción con el aspecto Future Tone. El aspecto Mega Mix y los menús quedan como los hace el juego |
+| `skip_notices` | Salta los dos avisos que van antes del logo de SEGA |
+| Página de inicio de un pack | Un mod con un `start_page.txt` muestra su propia página antes del logo de SEGA, con su voz. Cada pulsación acaba una parte: la página, el logo y el vídeo de apertura |
+| `bot_play` | El bot (ZR en la lista de canciones) está apagado, y el juego no lo menciona, si no activas esto. No guarda puntuaciones, puntos ni Player Rank |
+| Mix Mode | Solo muestra las canciones que tienen notas para ese modo; así las de los packs de PC ya no cierran el juego |
+
+Los ajustes están en `MikuMikuSwitchPlugin/config.toml`, que el plugin escribe la primera vez.
+
+Parte del commit `83e344a` del original. Lo que se añadió allí después todavía no está aquí.
+
+## Requisitos
+
+- Tu propio *Project DIVA Mega Mix*, `01001CC00FA1A000`, **versión 1.0.6**. Las versiones japonesa y coreana no se han probado con este fork.
+- **Switch 1**: Atmosphère.
+- **Switch 2**: kaiHEN `20261201` o posterior, y un **nx2-flow posterior a la 0.9.2** que traiga el [#184](https://github.com/Olmectron/nx2-flow/pull/184) y el [#185](https://github.com/Olmectron/nx2-flow/pull/185) (el [#186](https://github.com/Olmectron/nx2-flow/pull/186) y el [#187](https://github.com/Olmectron/nx2-flow/pull/187) son recomendables). Mientras sale, hay [una compilación con todos](https://github.com/leleletus/nx2-flow/releases).
+
+## Cómo se instala
+
+Descarga el `.zip` de tu consola en las [versiones](../../releases) y copia lo que trae a la raíz de la SD. Las rutas son las de [arriba](#installing-it).
+
+En Switch 2, deja en `nx2-flow/01001cc00fa1a000/game.cfg` una línea de cada: `sdcard=on` y `modson=<un nombre>|miku_plugin`, y abre el juego con el **game loader** de nx2-flow. Los dos archivos tienen que ser **de la misma compilación**, y estar los dos encendidos o los dos apagados: con uno solo, el juego se cierra. nx2-flow con el #187 se encarga solo de eso, si las dos carpetas se llaman igual.
+
+## Cómo se compila
+
+Necesitas [devkitPro](https://devkitpro.org/wiki/Getting_Started) con devkitA64, y Python 3. Las órdenes son las de [arriba](#building-it).
+
+Para Switch 2, `DIR` es el `exefs` desempaquetado de tu propio juego con su actualización 1.0.6 (`main`, `sdk`, `subsdk0`…), y Python necesita `lz4` (`pip install lz4`). En este repositorio no hay ningún archivo del juego.
+
+Si añades, mueves o quitas un hook o un parche, hay que volver a hacer la lista `tools/hooks_main.json`: `build.sh record` crea un plugin que no cambia nada y escribe en el log todo lo que haría.
+
+## Qué se ha probado
+
+| | |
+|---|---|
+| Switch 2, sistema 23.0.1, con el game loader de nx2-flow abierto sobre un juego de Switch 1 | **En la consola**: Eden Project 5.6, 1080p a 60 fps en el dock y en portátil, aspecto Future Tone, bot, el inicio y sus tres pulsaciones, Mix Mode, alrededor de una docena de canciones |
+| Todas las canciones de Eden Project 5.6 | En un emulador, con el bot: las 238 llegan al final |
+| Switch 1 | Solo en un emulador. **Todavía no en una consola de verdad**: si lo pruebas, cuéntalo |
+| Sin probar | En Switch 2: el modo debug, la cámara libre, las ventanas de ImGui, las notas propias de New Classics y grabar movimientos. Están dentro, pero nadie los ha probado allí |
+
+## Licencia
+
+GPL-2.0, como el original. Todos los créditos del original están [más abajo](#credit).
+
+---
+
 # MikuMikuSwitchPlugin
 A framework for injecting C/C++ code into Nintendo Switch applications/applet/sysmodules.
 Forked specifically for Hatsune Miku Project Diva Megamix!

@@ -1,4 +1,5 @@
 #include "Config.hpp"
+#include "trace.hpp"
 #include "toml.hpp"
 #include "lib.hpp"
 #include "fs.hpp"
@@ -28,6 +29,8 @@ bool Config::forceJapanese = false;
 bool Config::forceFtUI = false;
 bool Config::ExPatch = true;
 bool Config::skipAdv = false;
+bool Config::skipNotices = true;
+bool Config::botPlay = false;
 bool Config::enableTouch = false;
 bool Config::enableKeyboard = false;
 int Config::bgmBoost = 0;
@@ -75,6 +78,7 @@ bool Config::advancedGraphics = false;
 // Optimisations
 bool Config::force30fps = false;
 float Config::resScaler = 1.0f;
+bool Config::fullResolution = false;
 
 // Advanced Resolutions
 uint32_t Config::shadowMap1W = 2048;
@@ -126,6 +130,10 @@ static void SaveConfig(const std::string& path) {
     tomlContent += "challenge_time = \"" + Config::challengeTimeMode + "\"\n";
     tomlContent += "# Skip all SEGA logos and intros srtaight to title screen\n";
     tomlContent += "skipAdv = " + std::string(Config::skipAdv ? "true" : "false") + "\n";
+    tomlContent += "# Skips the two notices before the SEGA logo (a mod pack's own start page, if it has one, takes their place)\n";
+    tomlContent += "skip_notices = " + std::string(Config::skipNotices ? "true" : "false") + "\n";
+    tomlContent += "# The bot: ZR in the song list makes the game play by itself (keeps no scores). Off: no key and no text for it\n";
+    tomlContent += "bot_play = " + std::string(Config::botPlay ? "true" : "false") + "\n";
     tomlContent += "# Removes Copyright & PV watermark text during playback\n";
     tomlContent += "remove_watermarks = " + std::string(Config::removeWatermarks ? "true" : "false") + "\n";
     tomlContent += "# Disables hand model scaling in PVs\n";
@@ -215,6 +223,8 @@ static void SaveConfig(const std::string& path) {
     tomlContent += "force_30fps_rendering = " + std::string(Config::force30fps ? "true" : "false") + "\n";
     tomlContent += "# Resolution scaling factor (Stub for scale getter): 1.0, 0.9, 0.8, 0.675, 0.6, 0.5\n";
     tomlContent += "res_scaler = " + std::to_string(Config::resScaler) + "\n";
+    tomlContent += "# No song lowers its 3D size (28 of the game's own do, to 0.56-0.75 in handheld). For a Switch 2\n";
+    tomlContent += "full_resolution = " + std::string(Config::fullResolution ? "true" : "false") + "\n";
     tomlContent += "# Reflection quality multiplier: 0.0 to 1.0 (Default 1.0)\n";
     tomlContent += "reflection_quality = " + std::to_string(Config::reflectionQuality) + "\n";
     tomlContent += "# Shadow intensity/opacity multiplier: 0.0 to 1.4\n";
@@ -260,9 +270,10 @@ static void SaveConfig(const std::string& path) {
     tomlContent += "#   - L3 (in RAM Overlay)      : Rescan RAM\n";
     tomlContent += "#   - F10                      : Toggle Keyboard Overlay\n";
     tomlContent += "#   - ZL in cstm menu          : Toggle New Classics Options window\n";
-    tomlContent += "#   - ZR in pv_sel menu        : Toggle Autoplay\n";
-    tomlContent += "#   - ZR x2 in pv_sel menu     : Toggle NoMovie mode\n";
+    tomlContent += "#   - ZR in pv_sel menu        : Toggle Autoplay (with bot_play = true)\n";
+#ifndef EXL_STATIC_HOOKS
     tomlContent += "#   - L3+ZR in pv_sel menu     : Toggle 2D mode\n";
+#endif
     tomlContent += "#   - '-' after choosing song  : Toggle Randomizer, control with X and ZL/ZR\n";
     tomlContent += "#   - Touch in pv_sel menu     : Jump to specific song\n";
     tomlContent += "#   - '+' in nsw_menu          : Open MMSP Help Window\n";
@@ -299,10 +310,12 @@ static void SaveConfig(const std::string& path) {
 
 bool Config::init() {
 
-    nn::fs::CreateDirectory("ExlSD:/MikuMikuSwitchPlugin");
+    MMSP_TRACE("config: create folder");
+    { Result _r = nn::fs::CreateDirectory("ExlSD:/MikuMikuSwitchPlugin"); MMSP_TRACE("config: create folder: %x", _r); (void)_r; }
     std::string configPath = "ExlSD:/MikuMikuSwitchPlugin/config.toml";
     nn::fs::FileHandle h;
     bool configExists = R_SUCCEEDED(nn::fs::OpenFile(&h, configPath.c_str(), nn::fs::OpenMode_Read));
+    MMSP_TRACE("config: config.toml %s", configExists ? "found" : "not there");
 
     if (configExists) {
         int64_t size = 0;
@@ -311,7 +324,9 @@ bool Config::init() {
         nn::fs::ReadFile(h, 0, content.data(), size);
         nn::fs::CloseFile(h);
 
+        MMSP_TRACE("config: parsing %ld bytes", (long)size);
         auto result = toml::parse(content);
+        MMSP_TRACE("config: parsed: %s", result ? "ok" : "error");
         if (result) {
             auto config = std::move(result).table();
             enableMods = config["mods"].value_or(true);
@@ -339,6 +354,8 @@ bool Config::init() {
             forceFtUI = config["gameplay"]["force_ft_ui"].value_or(false);
             ExPatch = config["gameplay"]["ExPatch"].value_or(true);
             skipAdv = config["gameplay"]["skipAdv"].value_or(false);
+            skipNotices = config["gameplay"]["skip_notices"].value_or(true);
+            botPlay = config["gameplay"]["bot_play"].value_or(false);
             enableTouch = config["gameplay"]["enable_touch"].value_or(false);
             enableKeyboard = config["gameplay"]["enable_keyboard"].value_or(false);
             bgmBoost = config["gameplay"]["bgmBoost"].value_or(0);
@@ -382,6 +399,7 @@ bool Config::init() {
             // Graphics -> Optimisations
             force30fps = config["graphics"]["optimisations"]["force_30fps_rendering"].value_or(false);
             resScaler = (float)config["graphics"]["optimisations"]["res_scaler"].value_or(1.0f);
+            fullResolution = config["graphics"]["optimisations"]["full_resolution"].value_or(false);
             reflectionQuality = (float)config["graphics"]["optimisations"]["reflection_quality"].value_or(1.0f);
             shadowIntensity = (float)config["graphics"]["optimisations"]["shadow_intensity"].value_or(1.0f);
 
@@ -428,10 +446,49 @@ bool Config::init() {
         }
     }
 
+#ifdef EXL_STATIC_HOOKS
+    /* nx2-flow: a mod set's folder is laid over the game's files (its mods/ is romfs:/mods/). The first set in game.cfg's
+       modson= that has a mods/ folder is used (see ModLoader's ToVirtualRomPath). */
+    if (atmoPath.empty()) {
+        /* (nx2-flow with sdcard=on gives the game its own folder, /nx2-flow/<title id>/, as its card) */
+        const bool own = R_SUCCEEDED(nn::fs::OpenDirectory(&dh, "ExlSD:/modsets", nn::fs::OpenDirectoryMode_Directory));
+        if (own) nn::fs::CloseDirectory(dh);
+        const std::string nx2 = own ? "ExlSD:" : "ExlSD:/nx2-flow/01001cc00fa1a000";
+        MMSP_TRACE("config: nx2-flow's folder: %s", nx2.c_str());
+        nn::fs::FileHandle ch;
+        if (R_SUCCEEDED(nn::fs::OpenFile(&ch, (nx2 + "/game.cfg").c_str(), nn::fs::OpenMode_Read))) {
+            int64_t csize = 0;
+            nn::fs::GetFileSize(&csize, ch);
+            std::string cfg(csize > 0 && csize < 65536 ? csize : 0, '\0');
+            if (!cfg.empty()) nn::fs::ReadFile(ch, 0, cfg.data(), cfg.size());
+            nn::fs::CloseFile(ch);
+            size_t at = cfg.find("modson=");
+            std::string list = at == std::string::npos ? "" : cfg.substr(at + 7, cfg.find_first_of("\r\n", at) - at - 7);
+            MMSP_TRACE("config: nx2-flow modson=%s", list.c_str());
+            size_t from = 0;
+            while (from <= list.size() && atmoPath.empty()) {
+                size_t bar = list.find('|', from);
+                std::string set = list.substr(from, bar == std::string::npos ? std::string::npos : bar - from);
+                from = bar == std::string::npos ? list.size() + 1 : bar + 1;
+                if (set.empty()) continue;
+                std::string test = nx2 + "/modsets/" + set + "/mods";
+                if (R_SUCCEEDED(nn::fs::OpenDirectory(&dh, test.c_str(), nn::fs::OpenDirectoryMode_Directory))) {
+                    nn::fs::CloseDirectory(dh);
+                    atmoPath = nx2 + "/modsets/" + set;
+                }
+            }
+        }
+        MMSP_TRACE("config: mods from '%s'", atmoPath.c_str());
+        if (atmoPath.empty()) return true;
+        modsDirectoryPath = atmoPath + "/mods";
+    } else
+#endif
+    {
     if (atmoPath.empty()) return true;
 
     modsDirectoryPath = atmoPath + "/romfs/mods";
     nn::fs::CreateDirectory(modsDirectoryPath.c_str());
+    }
 
 
     bool configChanged = !configExists;

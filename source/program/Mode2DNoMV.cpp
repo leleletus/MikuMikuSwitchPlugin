@@ -76,6 +76,9 @@ namespace Mode2DNoMV {
     }
 
     bool ShouldApply2D() {
+#ifdef EXL_STATIC_HOOKS
+        return false;   // (it needs the game's code written while it runs, SetDynamicPatches: half of it alone would break the song)
+#endif
         if (g_force2D) return true;
         if (is3D) return false;
 
@@ -584,7 +587,9 @@ namespace Mode2DNoMV {
     };
 
     void init() {
+#ifndef EXL_STATIC_HOOKS
         g_force2D = Config::no3D;
+#endif
         g_noMovie = Config::noMV;
 
         CacheOriginalBytes();

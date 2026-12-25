@@ -24,6 +24,9 @@ uintptr_t FindSymbol(const char* sym) {
             if (symbol != nullptr) return exl::util::GetModuleInfo(index).m_Total.m_Start + symbol->st_value;
         }
     }
+    #ifdef EXL_STATIC_HOOKS
+    { char l[200]; int k = snprintf(l, sizeof l, "[mmsp_rec] symbol not found: %s", sym); if (k > 0) svcOutputDebugString(l, k < (int)sizeof l ? k : (int)sizeof l - 1); }
+    #endif
     return 0;
 }
 

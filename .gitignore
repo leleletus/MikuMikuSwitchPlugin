@@ -7,3 +7,12 @@ deploy/*
 *.nso
 *.npdm
 *.zip
+
+# build.sh
+out/
+.build_mode
+build.log
+*.map
+*.nss
+source/program/exl_static.s
+__pycache__/

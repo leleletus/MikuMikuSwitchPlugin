@@ -1,4 +1,5 @@
 #include "ModLoader.hpp"
+#include "trace.hpp"
 #include "DatabaseLoader.hpp"
 #include "Config.hpp"
 #include "toml.hpp"
@@ -32,6 +33,13 @@ static std::string ToVirtualRomPath(const std::string& physicalPath) {
     if (romfsPos != std::string::npos) {
         virtualPath = "rom:/" + virtualPath.substr(romfsPos + 7);
     }
+#ifdef EXL_STATIC_HOOKS
+    /* nx2-flow: <...>/modsets/<set>/X is romfs:/X */
+    else if (size_t setPos = virtualPath.find("/modsets/"); setPos != std::string::npos) {
+        size_t after = virtualPath.find('/', setPos + 9);
+        if (after != std::string::npos) virtualPath = "rom:/" + virtualPath.substr(after + 1);
+    }
+#endif
     return virtualPath;
 }
 
@@ -88,6 +96,7 @@ HOOK_DEFINE_TRAMPOLINE(InitRomDirectoryPathsHook) {
 };
 
 void ModLoader::init() {
+    MMSP_TRACE("mods: on %d, folder '%s', %d in the priority list", (int)Config::enableMods, Config::modsDirectoryPath.c_str(), (int)Config::priorityPaths.size());
     if (!Config::enableMods || Config::modsDirectoryPath.empty()) return;
 
     // 1. Process mods based on the synchronized priority list
@@ -124,13 +133,18 @@ void ModLoader::init() {
         // If a Steam directory was selected, mount it directly as the mod root
         if (!targetModPath.empty()) {
             s_modRomPaths.push_back(ToVirtualRomPath(targetModPath));
-        } else if (DirectoryExists(modDir + "/rom")) {
-            // Fallback for standard Switch mod structure (modfolder/rom)
+            MMSP_TRACE("mods: %s -> %s", modDir.c_str(), s_modRomPaths.back().c_str());
+        }
+        // The mod's own rom/ too, after its language folder: that one only has the files that change with the language
+        // (Eden Project's Core has 5 of them, and everything else in rom/)
+        if (DirectoryExists(modDir + "/rom")) {
             s_modRomPaths.push_back(ToVirtualRomPath(modDir));
+            MMSP_TRACE("mods: %s -> %s", modDir.c_str(), s_modRomPaths.back().c_str());
         }
     }
 
     // Initialize mod prefixes for the Database (MdataMgr)
+    MMSP_TRACE("mods: %d rom paths", (int)s_modRomPaths.size());
     if (!s_modRomPaths.empty()) {
         DatabaseLoader::initMdataMgr(s_modRomPaths);
         InitRomDirectoryPathsHook::InstallAtOffset(ADDR_INIT_ROM_DIR);

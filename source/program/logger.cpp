@@ -86,6 +86,10 @@ void WriteLog(const char* format, ...) {
     // vsnprintf returns the length it *would* have written; clamp so we never
     // hand the fs a length larger than the buffer.
     if (len > (int)sizeof(logBuffer) - 1) len = (int)sizeof(logBuffer) - 1;
+#ifdef EXL_STATIC_HOOKS
+    /* (also to nx2-flow's log.txt, before the file: a line reaches it even if the SD write never happens) */
+    svcOutputDebugString(logBuffer, len);
+#endif
 
     if (s_InsideLog) {
         if (s_PendingLen + (size_t)len <= sizeof(s_Pending)) {

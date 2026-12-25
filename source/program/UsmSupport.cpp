@@ -1,3 +1,4 @@
+#include "trace.hpp"
 #include "UsmSupport.hpp"
 #include "Mode2DNoMV.hpp"
 #include "Config.hpp"
@@ -2404,12 +2405,109 @@ static bool installMultimediaHooks() {
     return g_origNnGetFileFormat != nullptr;
 }
 
+/* The game opens every movie as an MP4 (main+0x6fa840 sets the container type to 1) and goes on, with no extractor, when the
+   movie library refuses the file for being another type: a crash in its movie threads. This tells it Matroska (2) for a file that
+   is one, by its first bytes, so a VP9 movie in Matroska plays under its .mp4 name with whichever movie library the console
+   brings (on a Switch 2 it is the system's own, which no patch of subsdk1 reaches). */
+HOOK_DEFINE_TRAMPOLINE(MovieContainerHook) {
+    static void Callback(uint8_t* player, const uint8_t* path, bool loop) {
+        // (the game's own std::string, read as main+0x6fa1c8 does: the lowest bit set, a pointer at +16; else the text from +1)
+        const char* file = !path ? "" : (path[0] & 1) ? *reinterpret_cast<const char* const*>(path + 16) : reinterpret_cast<const char*>(path + 1);
+        nn::fs::FileHandle h;
+        if (player && std::strstr(file, ":/") && R_SUCCEEDED(nn::fs::OpenFile(&h, file, nn::fs::OpenMode_Read))) {
+            uint8_t head[4] = {};
+            static const uint8_t kEbml[4] = { 0x1A, 0x45, 0xDF, 0xA3 };
+            if (R_SUCCEEDED(nn::fs::ReadFile(h, 0, head, sizeof head)) && !std::memcmp(head, kEbml, sizeof head))
+                *reinterpret_cast<uint32_t*>(player + 0xD0) = 2;
+            nn::fs::CloseFile(h);
+        }
+#ifdef MMSP_HOOKTRACE
+        MMSP_TRACE("movie opened as type %u: %s", player ? (unsigned)*reinterpret_cast<uint32_t*>(player + 0xD0) : 0u, file);
+#endif
+        Orig(player, path, loop);
+#ifdef MMSP_HOOKTRACE
+        MMSP_TRACE("movie: extractor %p, %u tracks", player ? *reinterpret_cast<void**>(player + 0xC8) : nullptr, player ? (unsigned)*reinterpret_cast<uint32_t*>(player + 0x118) : 0u);
+#endif
+    }
+};
+
+/* A stage's effects the game's database names and no file has (the PC game's DLC stages, which Eden's songs use): the archive
+   is empty, the game looks its animation up, gets a null pointer and a size of -1, and reads them (a data abort on a console; an
+   emulator gives zeros and goes on). Given an animation of one frame with nothing in it instead: a valid one, so that the game
+   has no need of the C++ exception it throws and catches for one without its times. */
+HOOK_DEFINE_TRAMPOLINE(A3dMissingHook) {
+    static void Callback(void* a3d, const uint8_t* data, int64_t size) {
+        alignas(16) static const char kEmpty[] =
+            "#A3DA__________\n#\n_.converter.version=20050823\n_.file_name=EMPTY.a3da\n_.property.version=20050706\n"
+            "play_control.begin=0\nplay_control.fps=60\nplay_control.size=1\n";
+        if (!data || size < 0) {
+#ifdef MMSP_HOOKTRACE
+            MMSP_TRACE("a3d not in its archive: %p, size %ld", data, (long)size);
+#endif
+            data = reinterpret_cast<const uint8_t*>(kEmpty), size = sizeof kEmpty - 1;
+        }
+        Orig(a3d, data, size);
+    }
+};
+
+/* A layer animation (aet) of a set that is not loaded: the game looks the set up, finds none, and reads the set's id through a
+   null pointer (main+0x1e02a0: a data abort on a console, zeros in an emulator). The songs made in the PC game's edit mode name
+   effects (AET_GAM_EFFnnn) that are in the Switch game's database and in no file of it. */
+static bool AetSetLoaded(int32_t id) {
+    const uintptr_t main = exl::util::modules::GetTargetStart();
+    const auto database = *reinterpret_cast<void**>(main + 0xCDF520);
+    const auto sets = *reinterpret_cast<uint8_t**>(main + 0xCDF700);
+    if (id < 0 || !database || !sets) return false;
+    const auto entry = reinterpret_cast<const uint8_t* (*)(void*, int32_t)>(main + 0x1E26C0)(database, id);
+    if (!entry) return false;
+    const uint32_t info = *reinterpret_cast<const uint32_t*>(entry + 24), set = info >> 16, scene = info & 0xFFFF;
+    for (auto node = *reinterpret_cast<uint8_t* const*>(sets + 112); node;) {
+        const uint32_t key = *reinterpret_cast<const uint32_t*>(node + 32);
+        if (key == set)
+            return *reinterpret_cast<const uint32_t*>(node + 48) == set && node[80] && scene < *reinterpret_cast<const uint32_t*>(node + 64) &&
+                   (*reinterpret_cast<const uintptr_t* const*>(node + 56))[scene];
+        node = *reinterpret_cast<uint8_t* const*>(node + (key < set ? 8 : 0));
+    }
+    return false;
+}
+
+/* An edit effect of the song, by its place in the song's list: the game's own "no effect" (-1) for one whose set is not loaded. */
+HOOK_DEFINE_TRAMPOLINE(EditEffectHook) {
+    static void Callback(uint8_t* game, int32_t index, float speed, float scale) {
+        const auto ids = *reinterpret_cast<const int32_t* const*>(game + 0x2D978), end = *reinterpret_cast<const int32_t* const*>(game + 0x2D980);
+        if (index >= 0 && index < end - ids && !AetSetLoaded(ids[index])) {
+#ifdef MMSP_HOOKTRACE
+            MMSP_TRACE("edit effect %d (aet %d) not loaded: none in its place", index, ids[index]);
+#endif
+            index = -1;
+        }
+        Orig(game, index, speed, scale);
+    }
+};
+
+/* The same for the function that starts one, which the game calls from another place too. */
+HOOK_DEFINE_TRAMPOLINE(EffectAetHook) {
+    static float Callback(void* layer, int32_t id, const char* name, uint32_t front, uint32_t loop) {
+        if (id != -1 && !AetSetLoaded(id)) {
+#ifdef MMSP_HOOKTRACE
+            MMSP_TRACE("effect aet %d not loaded: none in its place", id);
+#endif
+            id = -1;
+        }
+        return Orig(layer, id, name, front, loop);
+    }
+};
+
 void init() {
     WriteLog("[USM] INIT\n");
     installMultimediaHooks();
     UsmResolvePathHook::InstallAtOffset(0x001F3F70);
     UsmMovieOpenFileHook::InstallAtOffset(0x00439FD0);
     UsmMovieReadyHook::InstallAtOffset(0x0043A310);
+    MovieContainerHook::InstallAtOffset(0x006FA150);
+    A3dMissingHook::InstallAtOffset(0x00223D50);
+    EditEffectHook::InstallAtOffset(0x0017B580);
+    EffectAetHook::InstallAtOffset(0x001C16A0);
 }
 
 } // namespace UsmSupport

@@ -43,6 +43,12 @@ bool FastFileExists(const std::string& path) {
     return exists;
 }
 
+#ifdef MMSP_HOOKTRACE
+extern "C" void exl_static_trace_again();
+extern "C" void exl_static_trace_callers(const char *what);
+extern "C" int exl_static_trace_deep;
+#include "trace.hpp"
+#endif
 constexpr char MAGIC = 0x01;
 
 /**
@@ -90,6 +96,17 @@ HOOK_DEFINE_TRAMPOLINE(ResolveFilePathObserverHook) {
         // -- fix jp forced broken pause menu --
         // 1. Execute original path resolution
         uint64_t ret = Orig(filePath, destFilePath);
+#ifdef MMSP_HOOKTRACE
+        if (filePath) {   /* every file asked for, and where it was found; a song's chart: the hooks' calls are told again */
+            const char* asked = filePath->c_str();
+            if (std::strstr(asked, "script/pv_") || std::strstr(asked, "aet_nswgam_game") || std::strstr(asked, "light_param/light_pv") || std::strstr(asked, "movie/pv_")) { MMSP_TRACE("---- song: %s", asked); exl_static_trace_again(); }
+            if (std::strstr(asked, "fog_ring") || std::strstr(asked, "mot_EDTF1") || std::strstr(asked, "EFFSTGPV")) { exl_static_trace_callers(asked); exl_static_trace_again(); exl_static_trace_deep = std::strstr(asked, "mot_EDTF1") == nullptr; }
+            MMSP_TRACE("file %s -> %s", asked, ret ? (destFilePath ? destFilePath->c_str() : "yes") : "NOT THERE");
+        }
+#endif
+#ifdef MMSP_TEST_SONGS
+        if (filePath && !ret) { char line[200]; const int n = std::snprintf(line, sizeof line, "[test] not there: %s", filePath->c_str()); svcOutputDebugString(line, n < 199 ? n : 199); }
+#endif
         // 2. Intercept and redirect DLC18 spr_db if forceJapanese is enabled
         if (ret && destFilePath) {
             const char* resolved = destFilePath->c_str();

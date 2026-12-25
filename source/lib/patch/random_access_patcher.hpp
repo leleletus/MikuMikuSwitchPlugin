@@ -3,6 +3,7 @@
 #include <common.hpp>
 
 namespace exl::patch {
+#ifndef EXL_STATIC_HOOKS   /* (static hooks / record: main's code is never written; MMSP doesn't use this one) */
     
     class RandomAccessPatcher : public PatcherImpl {
         private:
@@ -63,4 +64,5 @@ namespace exl::patch {
             Flush();
         }
     };
+#endif
 };

@@ -6,6 +6,7 @@
 #include "../nc/diva_nc.hpp"
 #include "../nc/ui/customize_sel.hpp"
 #include "../AutoPlay.hpp"
+#include "../MikuMod.hpp"
 #include "../Mode2DNoMV.hpp"
 #include "../ChartRandomizer.hpp"
 #include "Config.hpp"
@@ -339,33 +340,6 @@ static void Draw2DModeBadge(ImDrawList* drawList, ImFont* font, float s) {
     DrawSwitchTriggerZR(drawList, font, ImVec2(btnX, posY + (h - 18.0f * s) * 0.5f), ImVec2(28.0f * s, 18.0f * s), g_force2D);
 }
 
-static void DrawNoMovieBadge(ImDrawList* drawList, ImFont* font, float s) {
-    if (!s_isPvSelActive || IsInCustomize())
-        return;
-
-    float w = 124.0f * s, h = 34.0f * s;
-    float posX = 676.0f * s;
-    float posY = 573.0f * s;
-
-    ImU32 bgCol     = g_noMovie ? IM_COL32(38, 16, 30, 235)    : IM_COL32(18, 22, 26, 205);
-    ImU32 borderCol = g_noMovie ? kDivaLightPink               : IM_COL32(255, 255, 255, 30);
-    ImU32 textCol   = g_noMovie ? IM_COL32(255, 255, 255, 255) : IM_COL32(165, 175, 185, 215);
-
-    drawList->AddRectFilled(ImVec2(posX, posY), ImVec2(posX + w, posY + h), bgCol, 7.0f * s);
-    drawList->AddRect(ImVec2(posX, posY), ImVec2(posX + w, posY + h), borderCol, 7.0f * s, 0, g_noMovie ? 1.6f : 1.0f);
-
-    const char* label = "NO MOVIE";
-    float labelFontSize = font->FontSize;
-    ImVec2 lblSz = font->CalcTextSizeA(labelFontSize, FLT_MAX, 0.0f, label);
-    float textStartX = posX + 8.0f * s;
-    drawList->AddText(font, labelFontSize, ImVec2(textStartX, posY + (h - lblSz.y) * 0.5f), textCol, label);
-
-    float btnX = textStartX + lblSz.x + 5.0f * s;
-    DrawSwitchTriggerZR(drawList, font, ImVec2(btnX, posY + (h - 18.0f * s) * 0.5f), ImVec2(28.0f * s, 18.0f * s), g_noMovie);
-    btnX += 32.0f * s;
-    drawList->AddText(font, labelFontSize, ImVec2(btnX, posY + (h - lblSz.y) * 0.5f + 1.0f * s), g_noMovie ? kDivaLightPink : IM_COL32(175, 185, 195, 200), "x2");
-}
-
 bool IsVisible() {
     if (CustomizeSelUi::IsOpen()) return false;
     if (PluginHelpUi::IsMainMenuActive()) return true;
@@ -428,11 +402,12 @@ void ProcessInput() {
                 ChartRandomizer::AdjustChance(5);
                 sound::PlaySelectSE();
             }
+            return;
         }
-        return;
+        // (the randomizer's menu closed: ZR and L3 as in the list, their texts are on the screen here too)
     }
 
-    if (!s_isPvSelActive || IsInCustomize())
+    if ((!s_isPvSelActive && !s_isSongConfirmActive) || IsInCustomize())
         return;
 
     constexpr uint64_t kStickLMask = (1ULL << 4);
@@ -447,49 +422,31 @@ void ProcessInput() {
     bool zr_pressed  = zr_down && !s_last_zr;
     bool zr_released = !zr_down && s_last_zr;
     bool l3_tapped   = l3_down && !s_last_l3;
+    bool l3_released = !l3_down && s_last_l3;
+    static bool s_l3_used = false;   // (L3 + ZR: 2D; L3 alone, on its release: Mega Mix / Future Tone)
+    if (l3_tapped) s_l3_used = false;
 
     s_last_zr = zr_down;
     s_last_l3 = l3_down;
 
-    static int s_tap_count = 0;
-    static int s_tap_timer = 0;
-
     if ((l3_down && zr_pressed) || (zr_down && l3_tapped)) {
+#ifndef EXL_STATIC_HOOKS   /* (the 2D mode writes the game's code while it runs: not under nx2-flow) */
         if (!Config::no3D) {
             g_force2D = !g_force2D;
-            sound::PlaySelectSE();
+            if (g_force2D) sound::PlayEnterSE(); else sound::PlayCancelSE();
         }
-        s_tap_count = 0;
-        s_tap_timer = 0;
+#endif
+        s_l3_used = true;
         return;
     }
 
     if (l3_down) return;
+    if (l3_released && !s_l3_used) MikuMod::ToggleLook();
 
-    if (zr_pressed) {
-        if (s_tap_count == 0) s_tap_count = 1;
-        else if (s_tap_count == 1) {
-            s_tap_count = 2;
-            s_tap_timer = 0;
-            if (!Config::noMV) {
-                g_noMovie = !g_noMovie;
-                sound::PlaySelectSE();
-            }
-        }
-    }
-
-    if (zr_released) {
-        if (s_tap_count == 1) s_tap_timer = 18;
-        else if (s_tap_count == 2) s_tap_count = 0;
-    }
-
-    if (s_tap_timer > 0) {
-        s_tap_timer--;
-        if (s_tap_timer <= 0 && s_tap_count == 1) {
-            s_tap_count = 0;
-            AutoPlay::g_enabled = !AutoPlay::g_enabled;
-            sound::PlaySelectSE();
-        }
+    /* ZR: the bot, at once. (Its double press turned the movies off, easy to do without meaning it: that is only noMV in config.toml now.) */
+    if (zr_pressed && Config::botPlay) {
+        AutoPlay::g_enabled = !AutoPlay::g_enabled;
+        if (AutoPlay::g_enabled) sound::PlayEnterSE(); else sound::PlayCancelSE();
     }
 }
 
@@ -510,9 +467,8 @@ void Draw() {
 
     DrawMainMenuHelpHint(drawList, font, s);
     DrawCustomizeHint(drawList, font, s);
-    DrawAutoPlayBadge(drawList, font, s);
+    if (Config::botPlay) DrawAutoPlayBadge(drawList, font, s);
     Draw2DModeBadge(drawList, font, s);
-    DrawNoMovieBadge(drawList, font, s);
     DrawRandomizerConfirmHint(drawList, font, s);
 
     drawList->PopClipRect();

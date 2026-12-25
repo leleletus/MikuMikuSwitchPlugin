@@ -1,0 +1,2 @@
+{"hooks": [{"module": 1, "offset": 2149456, "kind": 0, "nota": "nnMain (main+0x20cc50): MainHook, para que el arranque de MMSP corra y se grabe"}],
+ "writes": []}

@@ -1,3 +1,4 @@
+#include "../../MikuMod.hpp"
 #include <stdint.h>
 #include <cstddef>
 #include "lib.hpp"
@@ -246,7 +247,33 @@ HOOK_DEFINE_TRAMPOLINE(PVSelectorSwitchCtrlHook) {
                 return false;
             }
         }
+        MikuMod::SongListFrame();
         bool ret = Orig(sel);
+
+#ifdef MMSP_TEST_SONGS
+        MikuMod::TestList(sel->state, sel->pv_id, static_cast<int32_t>(sel->sel_pv_list.GetSongCount()), (int)sel->difficulty, (int)sel->edition);
+#endif
+#ifdef MMSP_HOOKTRACE
+        {   // (to look into a missing song: the ids of the list the game shows, each time its size changes)
+            static int32_t said = -1;
+            int32_t all = 0;   // (the longest of its folders: all the songs)
+            for (int32_t i = 1; i < 32; i++)
+                if (sel->sorted_pv_lists[i].end() - sel->sorted_pv_lists[i].begin() > sel->sorted_pv_lists[all].end() - sel->sorted_pv_lists[all].begin()) all = i;
+            if (sel->state == 6 && all >= 0 && all < 32) {
+                auto& l = sel->sorted_pv_lists[all];
+                const int32_t n = (int32_t)(l.end() - l.begin());
+                if (n != said && n > 0 && n < 2000) {
+                    said = n;
+                    char line[200]; int k = 0;
+                    for (int32_t i = 0; i < n; i++) {
+                        if (!k) k = snprintf(line, sizeof line, "[mmsp_rec] list %d/%d (%d):", sel->difficulty, sel->edition, n);
+                        k += snprintf(line + k, sizeof line - k, " %d", l.begin()[i].data2 && l.begin()[i].data2->pv_db_entry ? *l.begin()[i].data2->pv_db_entry : -1);
+                        if (k > 180 || i == n - 1) svcOutputDebugString(line, k), k = 0;
+                    }
+                }
+            }
+        }
+#endif
 
         // state == 6: Song selection active
         if (sel->state == 6 && pvsel::gs_win) {

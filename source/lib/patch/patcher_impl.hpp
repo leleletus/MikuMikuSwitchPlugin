@@ -21,6 +21,18 @@ namespace exl::patch {
         }
     };
 
+#ifdef EXL_STATIC_HOOKS
+    /* Static hooks / record (lib/hook/static_hooks.cpp): main's code is never written here; a write is recorded, or was
+       made by the .ips32 before loading. Addresses are main-relative, as exlaunch's. */
+    extern "C" uintptr_t exl_static_main_base();
+    extern "C" void exl_record_write(uintptr_t offset, unsigned size, u64 value);
+    class PatcherImpl {
+        public:
+        inline uintptr_t AddrFromRo(uintptr_t ro) const { return ro - exl_static_main_base(); }
+        inline uintptr_t RoFromAddr(uintptr_t addr) const { return exl_static_main_base() + addr; }
+        inline ptrdiff_t AddrFromRoPointer(void* ptr) const { return AddrFromRo(reinterpret_cast<uintptr_t>(ptr)); }
+    };
+#else
     class PatcherImpl {
         protected:
         const util::RwPages& m_Pages;
@@ -46,4 +58,5 @@ namespace exl::patch {
         inline ptrdiff_t AddrFromRoPointer(void* ptr) const { return AddrFromRo(reinterpret_cast<uintptr_t>(ptr)); }
         inline ptrdiff_t AddrFromRwPointer(void* ptr) const { return AddrFromRw(reinterpret_cast<uintptr_t>(ptr)); }
     };
+#endif
 }

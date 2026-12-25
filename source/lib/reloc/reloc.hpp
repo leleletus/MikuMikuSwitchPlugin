@@ -61,6 +61,11 @@ namespace exl::reloc {
     inline const Lookup& GetLookupTable() { return impl::s_CachedLookup; }
 
     inline Elf_Sym* GetSymbol(util::ModuleIndex index, const char* name) {
+        #ifdef EXL_STATIC_HOOKS
+        /* (a module found without its MOD0, see FindModules: no symbols looked up in it) */
+        if (util::GetModuleInfo(index).m_Mod == nullptr)
+            return nullptr;
+        #endif
         auto module = impl::GetModuleRuntime(index);
         impl::ElfHashType hash = impl::ElfHash(name);
 

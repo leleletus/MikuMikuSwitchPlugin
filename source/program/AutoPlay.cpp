@@ -1,4 +1,5 @@
 #include "AutoPlay.hpp"
+#include "MikuMod.hpp"
 #include "lib.hpp"
 #include "nc/diva_nc.hpp"
 #include "nc/nc_state.hpp"
@@ -49,6 +50,7 @@ void CheckMenuToggle() {
 void Update(PVGameArcade* game) {
     if (!g_enabled || !game || !game->target)
         return;
+    MikuMod::BotPlayed();
 
     for (int i = 0; i < 8; i++) {
         s_auto_tapped[i] = 0;
