@@ -3,6 +3,7 @@
 #include "Config.hpp"
 #include "FTRestoration.hpp"
 #include "nc/diva_nc.hpp"
+#include "MikuMod.hpp"
 
 #define FIX(addr) ((addr) - 0x100)
 
@@ -633,22 +634,22 @@ HOOK_DEFINE_TRAMPOLINE(CustomizeSetLightingInfoHook) {
     static void Callback() {
         Orig();
 
-        if (Config::cstmMenuFtStyle) {
+        // The light above is Mega Mix's: with the Future Tone look, whose shaders give more light, it leaves the faces white
+        if (Config::cstmMenuFtStyle || MikuMod::FutureTone()) {
             void* set  = light_set_get_by_id(0); // LIGHT_SET_MAIN
             void* rend = render_get();
 
             if (set) {
-                // Overwrite with Arcade / Future Tone parameters
                 light_set_type(set, 1); // LIGHT_PARALLEL
                 light_set_position(-0.2f, 0.39272901f, 0.70158201f, set);
 
-                light_set_ambient(0.07f, 0.07f, 0.07f, 1.0f, set);
-                light_set_diffuse(0.65f, 0.65f, 0.65f, 1.0f, set);
+                light_set_ambient(0.2f, 0.2f, 0.2f, 1.0f, set);
+                light_set_diffuse(0.5f, 0.5f, 0.5f, 1.0f, set);
                 light_set_specular(0.8f, 0.8f, 0.8f, 0.8f, set);
             }
 
             if (rend) {
-                render_set_exposure(2.5f, rend); // Increase exposure for FT look
+                render_set_exposure(1.9f, rend);
             }
         }
     }

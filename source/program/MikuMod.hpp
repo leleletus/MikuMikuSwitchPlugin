@@ -2,6 +2,7 @@
 namespace MikuMod {
     void Init();
     void ToggleLook();            // L3 in the song list: Mega Mix / Future Tone
+    bool FutureTone();            // which of the two it is now
     void SongListFrame();         // once a frame in the song list
 #ifdef MMSP_TEST_SONGS
     void TestList(int state, int id, int count, int d, int e);

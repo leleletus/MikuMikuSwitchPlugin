@@ -64,6 +64,48 @@ static void ApplyLook() {
     }
 }
 
+bool FutureTone() { return s_ft; }
+// Some songs ask for a cartoon drawing, scene by scene (npr_type in their pv_field) or in their chart (TOON): it all ends in
+// main+0x4f44e0, which keeps the type for the renderer. Two-Sided Lovers, Deep Sea City Underground, Interviewer, Oha-Yo-del!!, Nyanyanya...
+// and Negaposi*Continues have it in Future Tone as well, and need it (without it the characters of some are plain white). Catch the Wave
+// has it from beginning to end only because it is a Mega Mix song: there it is left out with the Future Tone look.
+static bool MegaMixOnly() { return game::GetGlobalPvID() == 268; }
+static u32 s_asked_type;
+HOOK_DEFINE_TRAMPOLINE(DrawingType) {   // (from its first instruction: it's so short that a far jump put any later would reach the next function)
+    static void Callback(u32 type) {
+        s_asked_type = MegaMixOnly() ? type : 0;
+        Orig(s_ft && s_asked_type ? 0 : type);
+    }
+};
+// The light of its scenes is made for that drawing: Future Tone's would leave skin and white clothes without detail. While they last,
+// the characters' light is lowered (each time the song gives a new one) and the tone mapping is the one of all the other songs.
+static void LightWithoutCartoon() {
+    struct Light { float ambient[3], more, diffuse[3]; };   // (in the light set 0, from its 4th byte)
+    static Light given, ours; static int given_tone; static bool on = false;
+    const bool want = s_ft && s_asked_type != 0;
+    if (!want && !on) return;
+    const uintptr_t main = exl::util::modules::GetTargetOffset(0);
+    const uintptr_t set = reinterpret_cast<uintptr_t (*)(int)>(main + 0x4082b0)(0), render = reinterpret_cast<uintptr_t (*)()>(main + 0x49bbd0)();
+    if (!set || !render) return;
+    Light *const now = reinterpret_cast<Light *>(set + 4);
+    int *const tone = reinterpret_cast<int *>(render + 6608);
+    const auto SetTone = [&](int v) { reinterpret_cast<void (*)(uintptr_t, int)>(main + 0x4a0140)(render, v); };
+    const bool same = on && !std::memcmp(now, &ours, sizeof ours);   // (nobody has changed it since)
+    if (want) {
+        if (!same) {
+            given = ours = *now;
+            for (int i = 0; i < 3; i++) ours.diffuse[i] *= 0.45f, ours.ambient[i] += 0.18f;
+            *now = ours;
+        }
+        if (!on) given_tone = *tone;
+        if (*tone != 0) given_tone = *tone, SetTone(0);
+    } else {
+        if (same) *now = given;
+        if (*tone == 0 && given_tone != 0) SetTone(given_tone);
+    }
+    on = want;
+}
+
 // Future Tone draws more, and without the lower 3D size many songs ask for in Mega Mix (their .adp files). For a Switch 1:
 // config.toml's res_scaler (below 1) is the 3D size of a song with this look; menus and Mega Mix stay as the game does them.
 static bool s_in_song = false;
@@ -96,9 +138,39 @@ static void SaveLook() {
     nn::fs::WriteFile(h, 0, s_ft ? "ft=1\n" : "ft=0\n", 5, nn::fs::WriteOption::CreateOption(nn::fs::WriteOptionFlag_Flush));
     nn::fs::CloseFile(h);
 }
+// The pictures of the modules in the list's corner and the customization menu are other files with each look (DatabaseLoader.cpp): the
+// ones in memory when it changes are read again. The game counts who uses each set: it is let go, and asked for, as many times.
+static u32 s_reading[16]; static u32 s_readings = 0; static bool s_read_ft;
+static void ReadPicturesAgain() {
+    s_read_ft = s_ft;
+    const uintptr_t main = exl::util::modules::GetTargetOffset(0);
+    const uintptr_t db = *reinterpret_cast<uintptr_t *>(main + 0xcdf360), sets = *reinterpret_cast<uintptr_t *>(main + 0xcdf390);
+    if (!db || !sets) return;
+    const uintptr_t end = *reinterpret_cast<uintptr_t *>(db + 32);
+    for (uintptr_t e = *reinterpret_cast<uintptr_t *>(db + 24); e < end && s_readings < 16; e += 56) {
+        const char *const name = *reinterpret_cast<const char **>(e + 32);   // (a pair: the id, and its data from 8)
+        if (!name || (std::strncmp(name, "spr_sel_md", 10) && std::strncmp(name, "spr_cmnitm_thmb", 15))) continue;
+        const u32 id = *reinterpret_cast<u32 *>(e), index = *reinterpret_cast<u32 *>(e + 48);
+        if (!reinterpret_cast<bool (*)(u32)>(main + 0x612150)(id)) continue;   // (not in memory)
+        uintptr_t node = *reinterpret_cast<uintptr_t *>(sets + 8);   // (a std::map: the children, the key at 0x20, its set from 0x28)
+        while (node && *reinterpret_cast<u32 *>(node + 32) != index) node = reinterpret_cast<uintptr_t *>(node)[*reinterpret_cast<u32 *>(node + 32) < index];
+        const int users = node ? *reinterpret_cast<int *>(node + 80) : 0;
+        if (users < 1 || users > 64) continue;
+        u64 out[4] = {};
+        for (int i = 0; i < users; i++) reinterpret_cast<void (*)(u32)>(main + 0x612180)(id);
+        for (int i = 0; i < users; i++) reinterpret_cast<void (*)(u32, void *)>(main + 0x611fa0)(id, out);
+        s_reading[s_readings++] = id;
+    }
+}
+static void FollowPictures() {   // (each frame of the list: asking is what makes the reading go on)
+    for (u32 i = 0; i < s_readings;)
+        if (reinterpret_cast<bool (*)(u32)>(exl::util::modules::GetTargetOffset(0x6120a0))(s_reading[i])) i++;
+        else if (s_reading[i] = s_reading[--s_readings]; !s_readings && s_read_ft != s_ft) { ReadPicturesAgain(); return; }   // (L3 again meanwhile)
+}
+
 void ToggleLook() {
     s_ft = !s_ft;
-    SaveLook(); ApplyLook();
+    SaveLook(); ApplyLook(); if (!s_readings) ReadPicturesAgain();
     if (s_ft) sound::PlayEnterSE(); else sound::PlayCancelSE();
     Log("[miku_mod] look: %s (L3)", s_ft ? "Future Tone" : "Mega Mix");
 }
@@ -148,6 +220,7 @@ void SongListFrame() {
     KeepPoints(); s_points.kept = false;
     if (s_bot_song) { s_bot_song = s_copy.id = 0; Log("[miku_mod] bot: back in the list, no record kept"); }
     if (!s_loaded) { s_loaded = true; LoadLook(); if (s_ft) ApplyLook(); }
+    FollowPictures();
 }
 
 // --- 120 fps ---
@@ -165,7 +238,7 @@ static void FollowScreenRate() {
     static float carry, smoothed, avg_dt;
     static u32 late, frames;   // (en los 5 s del registro: fotogramas, y los que tardaron más de 1,5 veces lo normal)
     static int said;
-    ApplyLook(); SongPictureSize();
+    ApplyLook(); LightWithoutCartoon(); SongPictureSize();
     uintptr_t g = *reinterpret_cast<uintptr_t *>(exl::util::modules::GetTargetOffset(offsets::FrameRateGlobal));
     if (!g) return;
     const u64 now = Now();
@@ -642,6 +715,7 @@ void Init() {
     TextDraw::InstallAtOffset(offsets::TextDraw);
     FrameTiming::InstallAtOffset(offsets::FrameTiming);
     PvGameSetup::InstallAtOffset(0x1816e0);
+    DrawingType::InstallAtOffset(0x4f44e0);
     SongInTab::InstallAtOffset(0x5d4740);
     LogoState::InstallAtOffset(0xe5310);
     HudPauseDelta::InstallAtOffset(0x68e1c0);

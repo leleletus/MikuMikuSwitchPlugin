@@ -1578,6 +1578,14 @@
    "kind": 2,
    "phase": "M",
    "nota": "PvLyric LyricFit (PvLyric.cpp)"
+  },
+  {
+   "module": 1,
+   "offset": 5194976,
+   "rel": 5194976,
+   "kind": 0,
+   "phase": "M",
+   "nota": "MikuMod DrawingType (MikuMod.cpp)"
   }
  ],
  "writes": [

@@ -6,6 +6,7 @@
 #include "Allocator.hpp"
 #include "Config.hpp"
 #include "logger.hpp"
+#include "MikuMod.hpp"
 #include <cstring>
 #include <string>
 #include <vector>
@@ -77,6 +78,26 @@ bool resolveModDatabaseFilePath(const libcxx_string& filePath, std::string& dest
 }
 
 /**
+ * The customization menu's pictures of the modules and items, with the Future Tone look: the game has both, Mega Mix's in rom_switch
+ * (found first) and Future Tone's own in rom_ps4 and its DLC. Those of Mega Mix alone, and the mods', stay as they are.
+ */
+static void FutureToneMenuPicture(libcxx_string* dest) {
+    if (!MikuMod::FutureTone()) return;
+    const char* found = dest->c_str();
+    const char* root = std::strstr(found, "rom_switch");
+    const char* name = std::strrchr(found, '/');
+    if (!root || !name || (std::strncmp(name, "/spr_sel_md", 11) && std::strncmp(name, "/spr_cmnitm_thmb", 16))) return;
+    const char* rest = std::strchr(root, '/');   // ("./rom_switch/./rom/2d/spr_sel_md001cmn.farc", also from rom_switch_en)
+    if (!rest || (root != found && std::strncmp(found, "./rom_switch", 12))) return;
+    for (const char* ps4 : {"rom_ps4_patch", "rom_ps4_dlc", "rom_ps4"}) {
+        if (!FastFileExists(std::string("rom:/") + ps4 + "/rom/2d" + name)) continue;
+        const std::string path = std::string(found, root - found) + ps4 + rest;
+        dest->assign(path.c_str(), path.length());
+        return;
+    }
+}
+
+/**
  * Hook to override the game's file resolution logic to prioritize modded files.
  */
 HOOK_DEFINE_TRAMPOLINE(ResolveFilePathObserverHook) {
@@ -107,6 +128,15 @@ HOOK_DEFINE_TRAMPOLINE(ResolveFilePathObserverHook) {
 #ifdef MMSP_TEST_SONGS
         if (filePath && !ret) { char line[200]; const int n = std::snprintf(line, sizeof line, "[test] not there: %s", filePath->c_str()); svcOutputDebugString(line, n < 199 ? n : 199); }
 #endif
+        if (ret && destFilePath) {
+#ifdef MMSP_TEST_SONGS
+            const std::string was = destFilePath->c_str();
+            FutureToneMenuPicture(destFilePath);
+            if (was.find("spr_sel_md") != std::string::npos || was.find("cmnitm") != std::string::npos) { char line[260]; const int n = std::snprintf(line, sizeof line, "[test] picture %s -> %s", was.c_str(), destFilePath->c_str()); svcOutputDebugString(line, n < 259 ? n : 259); }
+#else
+            FutureToneMenuPicture(destFilePath);
+#endif
+        }
         // 2. Intercept and redirect DLC18 spr_db if forceJapanese is enabled
         if (ret && destFilePath) {
             const char* resolved = destFilePath->c_str();
