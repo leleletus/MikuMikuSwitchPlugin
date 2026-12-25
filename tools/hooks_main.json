@@ -1570,6 +1570,14 @@
    "kind": 2,
    "phase": "M",
    "nota": "PvLyric LyricDraw (PvLyric.cpp)"
+  },
+  {
+   "module": 1,
+   "offset": 1833272,
+   "rel": 1833272,
+   "kind": 2,
+   "phase": "M",
+   "nota": "PvLyric LyricFit (PvLyric.cpp)"
   }
  ],
  "writes": [
