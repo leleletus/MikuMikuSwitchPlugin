@@ -15,6 +15,8 @@ Este es un fork de [lsmsmx/MikuMikuSwitchPlugin](https://github.com/lsmsmx/MikuM
 | Página de inicio de un pack | Un mod con un `start_page.txt` muestra su propia página antes del logo de SEGA, con su voz. Cada pulsación acaba una parte: la página, el logo y el vídeo de apertura |
 | `bot_play` | El bot (ZR en la lista de canciones) está apagado, y el juego no lo menciona, si no activas esto. No guarda puntuaciones, puntos ni Player Rank |
 | Mix Mode | Solo muestra las canciones que tienen notas para ese modo; así las de los packs de PC ya no cierran el juego |
+| Letras | Las líneas de más de 75 bytes salen enteras (de la versión 13 del original), estrechadas para que quepan en la pantalla y en un solo renglón |
+| Aspecto Future Tone (L3) | Las caras ya no salen casi blancas en el menú de personalización, sus imágenes de trajes y accesorios son las de Future Tone si el juego las tiene, y *Catch the Wave* también se dibuja con este aspecto |
 
 Los ajustes están en `MikuMikuSwitchPlugin/config.toml`, que el plugin escribe la primera vez.
 
@@ -47,6 +49,7 @@ Si añades, mueves o quitas un hook o un parche, hay que volver a hacer la lista
 | Switch 2, sistema 23.0.1, con el game loader de nx2-flow abierto sobre un juego de Switch 1 | **En la consola**: Eden Project 5.6, 1080p a 60 fps en el dock y en portátil, aspecto Future Tone, bot, el inicio y sus tres pulsaciones, Mix Mode, alrededor de una docena de canciones |
 | Todas las canciones de Eden Project 5.6 | En un emulador, con el bot: las 238 llegan al final |
 | Switch 1 | Solo en un emulador. **Todavía no en una consola de verdad**: si lo pruebas, cuéntalo |
+| Letras largas, y el aspecto Future Tone en el menú de personalización y en *Catch the Wave* | Solo en un emulador |
 | Sin probar | En Switch 2: el modo debug, la cámara libre, las ventanas de ImGui, las notas propias de New Classics y grabar movimientos. Están dentro, pero nadie los ha probado allí |
 
 ## Licencia

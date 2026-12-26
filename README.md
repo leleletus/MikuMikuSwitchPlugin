@@ -15,6 +15,8 @@ This is a fork of [lsmsmx/MikuMikuSwitchPlugin](https://github.com/lsmsmx/MikuMi
 | A pack's start page | A mod with a `start_page.txt` shows its own page before SEGA's logo, with its voice. Each press of a button ends one part: the page, the logo, the opening movie |
 | `bot_play` | The bot (ZR in the song list) is off, and not mentioned in the game, unless this is on. Its scores, points and Player Rank are not saved |
 | Mix Mode | Only lists songs that have notes for it, so songs of PC packs no longer close the game there |
+| Lyrics | Lines over 75 bytes are shown whole (from the original's version 13), narrowed to fit the screen and in one row |
+| Future Tone look (L3) | Faces are no longer almost white in the customization menu, its pictures of modules and items are Future Tone's own when the game has them, and *Catch the Wave* is drawn with this look too |
 
 The settings are in `MikuMikuSwitchPlugin/config.toml`, which the plugin writes the first time.
 
@@ -67,6 +69,7 @@ If you add, move or remove a hook or a patch, the list `tools/hooks_main.json` h
 | Switch 2, system 23.0.1, nx2-flow's game loader started over a Switch 1 game | **On the console**: Eden Project 5.6, 1080p at 60 fps docked and handheld, Future Tone look, bot, the start and its three presses, Mix Mode, about a dozen songs |
 | Every song of Eden Project 5.6 | In an emulator, with the bot: the 238 play to the end |
 | Switch 1 | In an emulator only. **Not on a real console yet**: reports are welcome |
+| Long lyrics, and the Future Tone look in the customization menu and in *Catch the Wave* | In an emulator only |
 | Not tested | On a Switch 2: the debug mode, freecam, the ImGui windows, New Classics' own charts, recording motions. They are built in, but nobody has tried them there |
 
 ## Licence
